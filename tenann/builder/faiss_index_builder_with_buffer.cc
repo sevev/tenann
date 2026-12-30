@@ -61,7 +61,7 @@ void FaissIndexBuilderWithBuffer::MaybeFlushBuffer() {
   if (n < static_cast<idx_t>(flush_threshold_rows_)) return;
 
   if (!id_buffer_.empty()) {
-    GetFaissIndex()->add_with_ids(n > 1500 ? n - 1 : n, data_buffer_.data(), id_buffer_.data());
+    GetFaissIndex()->add_with_ids(n, data_buffer_.data(), id_buffer_.data());
   } else if (row_id_ != nullptr) {
     GetFaissIndex()->add_with_ids(n, data_buffer_.data(), row_id_);
   } else {
