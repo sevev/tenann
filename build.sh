@@ -91,6 +91,7 @@ Usage: $0 <options>
     $0 --clean                       clean and build tenann
     $0 --with-examples --with-tests  build tenann with examples and tests
     $0 --with-python                 build tenann with python wrapper
+    WITH_COVERAGE=OFF $0 --with-tests  build tenann with tests but without gcov counters
     BUILD_TYPE=build_type $0         build tenann in different mode (build_type could be Release, Debug, or Asan. Default value is Release. To build Backend in Debug mode, you can execute: BUILD_TYPE=Debug ./build.sh --tenann)
   "
     exit 1
@@ -271,6 +272,7 @@ if [ ${BUILD_TENANN} -eq 1 ]; then
         -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
         -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
         -DWITH_TESTS=${WITH_TESTS} \
+        -DWITH_COVERAGE=${WITH_COVERAGE:-ON} \
         -DWITH_EXAMPLES=${WITH_EXAMPLES} \
         -DWITH_AVX2=${WITH_AVX2} \
         -DWITH_SVE=${WITH_SVE} \

@@ -138,13 +138,15 @@ class Builder:
         os.makedirs(d)
         sh('git -C %s archive %s | tar -x -C %s' % (src.repo, src.tree, d), log=log)
         os.symlink(self.tp, os.path.join(d, 'thirdparty', 'installed'))
-        env = dict(os.environ, TENANN_GCC_HOME=self.gcc_home)
+        # The directory is named after the source: keep it out of what ccache compares.
+        env = dict(os.environ, TENANN_GCC_HOME=self.gcc_home, CCACHE_BASEDIR=d, CCACHE_NOHASHDIR='1')
         flags = self.target.flags + ['-j', str(self.jobs)]
         if flavor in ('ut', 'asan'):
             flags.append('--with-tests')
         if flavor.startswith('asan'):
             env['CXXFLAGS'] = SANITIZE
             env['LDFLAGS'] = SANITIZE
+            env['WITH_COVERAGE'] = 'OFF'
             env['ASAN_OPTIONS'] = envmod.asan_options()  # the build runs tenann_test to list the tests
         sh(envmod.asan_command(['bash', 'build.sh'] + flags, env), cwd=d, env=env, log=log)
         if flavor == 'rel':

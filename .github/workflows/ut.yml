@@ -66,19 +66,32 @@ jobs:
         arch: ['', ' (ARM)']
         include:
           - check: Functional check
+            id: functional
             passes: omp1,cache,omp4
           - check: Memory check
+            id: memory
             passes: asan,asan_omp4,asan_concurrent
           - check: Memory check of UT
+            id: memory-ut
             passes: ut_asan
     runs-on: ${{ matrix.arch == '' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     timeout-minutes: 150
     env:
       TENANN_GCC_HOME: /usr
+      CCACHE_MAXSIZE: 400M
     steps:
       - uses: actions/checkout@v4
 
       - uses: ./.github/actions/setup
+
+      # What the development branch compiled last: a pull request compiles only the files it changes. The
+      # sanitizer builds take up to 16 minutes from scratch.
+      - name: Restore the compiler cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ matrix.id }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: ccache-${{ matrix.id }}-${{ runner.arch }}-
 
       - name: Test the rules of the check
         run: python3 -m unittest discover -v bench/tests
@@ -88,6 +101,18 @@ jobs:
           python3 bench/bench.py check --passes ${{ matrix.passes }} --jobs $(nproc)
           --thirdparty "$PWD/thirdparty/installed" --out "$RUNNER_TEMP/check"
 
+      - name: Show what the compiler cache did
+        if: ${{ !cancelled() }}
+        run: ccache -s
+
+      # Pull requests only read it: the caches of a repository share 10 GB.
+      - name: Save the compiler cache
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ matrix.id }}-${{ runner.arch }}-${{ github.sha }}
+
       - name: Show the summary
         if: ${{ !cancelled() }}
         run: cat "$RUNNER_TEMP"/check/*/summary.md >> "$GITHUB_STEP_SUMMARY"
@@ -96,6 +121,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.check }}-${{ runner.arch }}
+          name: ${{ matrix.id }}-${{ runner.arch }}
           path: ${{ runner.temp }}/check
           if-no-files-found: ignore
