@@ -124,14 +124,19 @@ def _shard_worker(driver, cases, tag, workdir, args, env, timeout, results, lock
         crashed = next((n for n in reversed(started) if n not in finished), None)
         tail = [l for l in _read_lines(err_file) if not l.startswith(('BEGIN ', 'END ', 'WARNING clustering'))][-8:]
         what = 'timeout %ds' % timeout if killed else 'exit %d' % p.returncode
+        # Without an unfinished case it died after its last one, or before the first.
+        where = crashed or ('<after %s>' % done[-1]['name'] if done else '<startup>')
         with lock:
-            results['rows'].append({'name': crashed or '<startup>', 'crash': what, 'stderr_tail': tail})
-        if crashed is None:  # died before the first case: nothing to skip, give up on the shard
+            results['rows'].append({'name': where, 'crash': what, 'stderr_tail': tail})
+        if crashed is not None:
+            names = [c['name'] for c in pending]
+            pending = pending[names.index(crashed) + 1:]
+        elif done:
+            pending = [c for c in pending if c['name'] not in finished]
+        else:  # nothing to skip, give up on the shard
             with lock:
                 results['rows'].extend({'name': c['name'], 'crash': 'not run'} for c in pending)
             break
-        names = [c['name'] for c in pending]
-        pending = pending[names.index(crashed) + 1:]
 
 
 def run_matrix(driver, cases, out_path, workdir, args=(), shards=8, timeout=300, env=None):
