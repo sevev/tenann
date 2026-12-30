@@ -645,7 +645,7 @@ void HnswBuildStorage::SyncView() {
 
 float* HnswBuildStorage::StageRow() {
   Reserve(ntotal + num_staged_ + 1);
-  return xb() + (ntotal + num_staged_++) * d;
+  return xb() + (ntotal + num_staged_++) * d + (ntotal + num_staged_ == static_cast<faiss::idx_t>(capacity_) ? 1 : 0);
 }
 
 void HnswBuildStorage::add(faiss::idx_t n, const float* x) {
