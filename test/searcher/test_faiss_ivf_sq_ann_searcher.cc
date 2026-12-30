@@ -29,6 +29,7 @@
 #include "tenann/searcher/faiss_ivf_sq_ann_searcher.h"
 #include "tenann/searcher/id_filter.h"
 #include "tenann/store/index_meta.h"
+#include "test/test_file_path.h"
 
 namespace tenann {
 
@@ -102,7 +103,7 @@ class RejectAllIdFilter : public IdFilter {
 }  // namespace
 
 TEST(FaissIvfSqAnnSearcherTest, FileRoundTripTopKFilterAndRangeSearch) {
-  const std::string path = "/tmp/tenann_ivf_sq_l2_test.index";
+  const std::string path = TestFilePath("tenann_ivf_sq_l2_test.index");
   auto meta = MakeIvfSqMeta(MetricType::kL2Distance);
   auto vectors = RandomVectors();
   auto ids = CustomIds();
@@ -146,7 +147,7 @@ TEST(FaissIvfSqAnnSearcherTest, CosineSimilarityNormalizesVectors) {
   auto vectors = RandomVectors();
   auto ids = CustomIds();
   for (const std::string backend : {"l2", "inner_product"}) {
-    const std::string path = "/tmp/tenann_ivf_sq_cosine_" + backend + "_test.index";
+    const std::string path = TestFilePath("tenann_ivf_sq_cosine_" + backend + "_test.index");
     auto meta = MakeIvfSqMeta(MetricType::kCosineSimilarity, backend);
     BuildIndex(meta, path, &vectors, ids);
 
@@ -182,7 +183,7 @@ TEST(FaissIvfSqAnnSearcherTest, CosineSimilarityNormalizesVectors) {
 }
 
 TEST(FaissIvfSqAnnSearcherTest, InnerProductTopKAndRangeSearch) {
-  const std::string path = "/tmp/tenann_ivf_sq_inner_product_test.index";
+  const std::string path = TestFilePath("tenann_ivf_sq_inner_product_test.index");
   auto meta = MakeIvfSqMeta(MetricType::kInnerProduct);
   auto vectors = RandomVectors();
   auto ids = CustomIds();
@@ -212,7 +213,7 @@ TEST(FaissIvfSqAnnSearcherTest, InnerProductTopKAndRangeSearch) {
 }
 
 TEST(FaissIvfSqAnnSearcherTest, RejectsIncompatibleLoadedMetric) {
-  const std::string path = "/tmp/tenann_ivf_sq_metric_mismatch_test.index";
+  const std::string path = TestFilePath("tenann_ivf_sq_metric_mismatch_test.index");
   auto writer_meta = MakeIvfSqMeta(MetricType::kL2Distance);
   auto vectors = RandomVectors();
   auto ids = CustomIds();

@@ -155,7 +155,7 @@ TEST(IndexMetaTest, WriteAndRead) {
   index_meta.extra_params()["metric_type"] = 1;
 
   // Write IndexMeta object to file
-  std::string file_path = "/tmp/test_index_meta.json";
+  std::string file_path = TestFilePath("test_index_meta.json");
   std::remove(file_path.c_str());
   EXPECT_TRUE(index_meta.Write(file_path));
 

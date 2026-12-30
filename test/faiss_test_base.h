@@ -38,6 +38,7 @@
 #include "tenann/searcher/faiss_hnsw_ann_searcher.h"
 #include "tenann/searcher/faiss_ivf_pq_ann_searcher.h"
 #include "tenann/searcher/id_filter.h"
+#include "test/test_file_path.h"
 
 namespace tenann {
 
@@ -47,8 +48,8 @@ class FaissTestBase : public ::testing::Test {
   size_t& nb() { return nb_; }
   size_t& nq() { return nq_; }
   uint32_t& k() { return k_; }
-  const char* index_path() { return index_path_; }
-  const char* index_with_primary_key_path() { return index_with_primary_key_path_; }
+  const char* index_path() { return index_path_.c_str(); }
+  const char* index_with_primary_key_path() { return index_with_primary_key_path_.c_str(); }
 
   std::vector<int64_t>& ids() { return ids_; }
   std::vector<uint8_t>& null_flags() { return null_flags_; }
@@ -105,8 +106,8 @@ class FaissTestBase : public ::testing::Test {
   int id_filter_count_;
   // index save path
   // TODO: don't share the same index_path for all indexes!!!
-  const char* index_path_ = "/tmp/faiss_index";
-  const char* index_with_primary_key_path_ = "/tmp/faiss_index_with_ids";
+  const std::string index_path_ = TestFilePath("faiss_index");
+  const std::string index_with_primary_key_path_ = TestFilePath("faiss_index_with_ids");
 
   std::vector<int64_t> ids_;
   std::vector<uint8_t> null_flags_;

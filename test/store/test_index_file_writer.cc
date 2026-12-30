@@ -28,6 +28,7 @@
 #include "tenann/index/faiss_io_writer_adapter.h"
 #include "tenann/store/index_file_reader.h"
 #include "tenann/store/index_file_writer.h"
+#include "test/test_file_path.h"
 
 namespace tenann {
 
@@ -115,7 +116,7 @@ class LocalIndexFileReader : public IndexFileReader {
 class IndexFileWriterTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    test_file_ = "/tmp/tenann_test_index_file_writer.bin";
+    test_file_ = TestFilePath("tenann_test_index_file_writer.bin");
     // Prepare test data
     test_data_.resize(1024);
     for (size_t i = 0; i < test_data_.size(); i++) {

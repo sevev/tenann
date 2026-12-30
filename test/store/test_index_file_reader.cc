@@ -26,6 +26,7 @@
 #include "gtest/gtest.h"
 #include "tenann/index/faiss_io_reader_adapter.h"
 #include "tenann/store/index_file_reader.h"
+#include "test/test_file_path.h"
 
 namespace tenann {
 
@@ -82,7 +83,7 @@ class LocalIndexFileReader : public IndexFileReader {
 class IndexFileReaderTest : public ::testing::Test {
  protected:
   void SetUp() override {
-    test_file_ = "/tmp/tenann_test_index_file_reader.bin";
+    test_file_ = TestFilePath("tenann_test_index_file_reader.bin");
     // Write test data to file
     test_data_.resize(1024);
     for (size_t i = 0; i < test_data_.size(); i++) {
@@ -108,7 +109,7 @@ TEST_F(IndexFileReaderTest, LocalFileReader_Open) {
 }
 
 TEST_F(IndexFileReaderTest, LocalFileReader_OpenFail) {
-  auto reader = std::make_shared<LocalIndexFileReader>("/tmp/non_existent_file_xxx.bin");
+  auto reader = std::make_shared<LocalIndexFileReader>(TestFilePath("non_existent_file_xxx.bin"));
   EXPECT_FALSE(reader->is_open());
   EXPECT_EQ(reader->GetSize(), 0);
 }

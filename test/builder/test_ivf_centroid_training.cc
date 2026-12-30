@@ -43,6 +43,7 @@
 #include "tenann/factory/index_factory.h"
 #include "tenann/index/parameters.h"
 #include "tenann/store/index_meta.h"
+#include "test/test_file_path.h"
 
 #ifndef TENANN_HAS_CENTROID_TRAINING_STATS
 #error "index_builder.h must define TENANN_HAS_CENTROID_TRAINING_STATS for callers"
@@ -217,9 +218,9 @@ class IvfCentroidTrainingTest : public ::testing::Test {
   }
 
   int saved_threads_ = 1;
-  const std::string emeans_path_ = "/tmp/tenann_ivf_centroid_training_test_emeans.index";
-  const std::string kmeans_path_ = "/tmp/tenann_ivf_centroid_training_test_kmeans.index";
-  const std::string other_path_ = "/tmp/tenann_ivf_centroid_training_test_other.index";
+  const std::string emeans_path_ = TestFilePath("tenann_ivf_centroid_training_test_emeans.index");
+  const std::string kmeans_path_ = TestFilePath("tenann_ivf_centroid_training_test_kmeans.index");
+  const std::string other_path_ = TestFilePath("tenann_ivf_centroid_training_test_other.index");
 };
 
 }  // namespace

@@ -43,6 +43,7 @@ TEST_F(ShardedLRUCacheTest, InsertLookupRelease) {
   EXPECT_EQ(lookup_handle, handle);
   EXPECT_EQ(*static_cast<int*>(cache_->value(handle)), 42);
 
+  cache_->release(lookup_handle);
   cache_->release(handle);
 }
 
@@ -57,6 +58,7 @@ TEST_F(ShardedLRUCacheTest, Erase) {
   cache_->erase(key);
   auto lookup_handle = cache_->lookup(key);
   EXPECT_EQ(lookup_handle, nullptr);
+  cache_->release(handle);
 }
 
 TEST_F(ShardedLRUCacheTest, NewId) {
@@ -82,6 +84,8 @@ TEST_F(ShardedLRUCacheTest, Prune) {
   // TODO: fix this test @eddyxiong
   // EXPECT_EQ(cache_->lookup(key1), nullptr);
   // EXPECT_EQ(cache_->lookup(key2), nullptr);
+  cache_->release(handle1);
+  cache_->release(handle2);
 }
 
 TEST_F(ShardedLRUCacheTest, GetCacheStatus) {
@@ -97,6 +101,7 @@ TEST_F(ShardedLRUCacheTest, GetCacheStatus) {
   EXPECT_EQ(document[0]["usage"], sizeof(int));
   EXPECT_EQ(document[0]["lookup_count"], 0);
   EXPECT_EQ(document[0]["hit_count"], 0);
+  cache_->release(handle);
 }
 
 TEST_F(ShardedLRUCacheTest, SetCapacity) {
@@ -108,6 +113,7 @@ TEST_F(ShardedLRUCacheTest, SetCapacity) {
 
   cache_->set_capacity(2000);
   EXPECT_EQ(cache_->get_capacity(), 2000);
+  cache_->release(handle);
 }
 
 TEST_F(ShardedLRUCacheTest, GetLookupCount) {
@@ -123,8 +129,10 @@ TEST_F(ShardedLRUCacheTest, GetLookupCount) {
   EXPECT_TRUE(cache_->adjust_capacity(500));
   EXPECT_EQ(cache_->get_capacity(), 1500);
 
-  cache_->lookup(key);
+  auto lookup_handle = cache_->lookup(key);
   EXPECT_EQ(cache_->get_lookup_count(), 1);
   EXPECT_EQ(cache_->get_hit_count(), 1);
+  cache_->release(lookup_handle);
+  cache_->release(handle);
 }
 }  // namespace tenann

@@ -79,7 +79,7 @@ class SupplyingIndexFileReader : public IndexFileReader {
     if (position_ < 0 || count > size_ - position_) return -1;
     ++read_calls_;
     if (fail_read_at_ > 0 && read_calls_ >= fail_read_at_) return -1;
-    std::memcpy(data, staged_.data() + position_, count);
+    if (count > 0) std::memcpy(data, staged_.data() + position_, count);
     position_ += count;
     return count;
   }
