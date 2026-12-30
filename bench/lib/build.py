@@ -9,6 +9,7 @@ Flavors:
         flavor; WITH_TESTS=ON adds gcov instrumentation to the library itself.
   ut    Release with tests: runs tenann_test.
   asan  ASAN + UBSAN with tests: runs tenann_test and the matrix under sanitizers.
+  asan_lib  ASAN + UBSAN without tests, a third of the work of asan: the matrix of bench.py check.
 """
 import glob
 import hashlib
@@ -17,6 +18,7 @@ import os
 import platform
 import subprocess
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import env as envmod
@@ -25,10 +27,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BENCH = os.path.dirname(HERE)
 SANITIZE = '-fsanitize=address,undefined -fno-omit-frame-pointer'
 
-# Optional tenann features the driver uses when the version has them: (header, marker, define).
+# Optional tenann features the driver uses when the version has them: (header, marker, define, name).
 FEATURES = [
-    ('tenann/store/index_file_reader.h', 'AllocateForRead', 'BENCH_HAS_ALLOCATE_FOR_READ'),
-    ('tenann/store/index_file_reader.h', 'TryGetZeroCopyBuffer', 'BENCH_HAS_ZERO_COPY'),
+    ('tenann/store/index_file_reader.h', 'AllocateForRead', 'BENCH_HAS_ALLOCATE_FOR_READ', 'allocate_for_read'),
+    ('tenann/store/index_file_reader.h', 'TryGetZeroCopyBuffer', 'BENCH_HAS_ZERO_COPY', 'zero_copy'),
 ]
 
 
@@ -41,6 +43,10 @@ def sh(cmd, cwd=None, env=None, log=None):
     if out.returncode != 0:
         raise RuntimeError('command failed (%d): %s\n%s' % (out.returncode, cmd, out.stdout[-3000:]))
     return out.stdout.strip()
+
+
+def driver_info(exe):
+    return json.loads(subprocess.run([exe, 'version'], stdout=subprocess.PIPE, universal_newlines=True).stdout)
 
 
 class Source:
@@ -136,7 +142,7 @@ class Builder:
         flags = self.target.flags + ['-j', str(self.jobs)]
         if flavor in ('ut', 'asan'):
             flags.append('--with-tests')
-        if flavor == 'asan':
+        if flavor.startswith('asan'):
             env['CXXFLAGS'] = SANITIZE
             env['LDFLAGS'] = SANITIZE
             env['ASAN_OPTIONS'] = envmod.asan_options()  # the build runs tenann_test to list the tests
@@ -158,7 +164,7 @@ class Builder:
     def driver(self, src, flavor):
         """Compiles bench/src against a built tree; cached by tree, flavor and driver source."""
         d = self.tree_dir(src, flavor)
-        defs = ['-D' + define for header, marker, define in FEATURES if _has(d, header, marker)]
+        defs = ['-D' + define for header, marker, define, _ in FEATURES if _has(d, header, marker)]
         h = hashlib.sha1()
         for f in sorted(glob.glob(os.path.join(BENCH, 'src', '*'))):
             with open(f, 'rb') as fh:
@@ -171,7 +177,7 @@ class Builder:
         os.makedirs(out_dir, exist_ok=True)
         fmt = (glob.glob(os.path.join(self.tp, 'lib64', 'libfmt.a')) + glob.glob(os.path.join(self.tp, 'lib', 'libfmt.a')))[0]
         cflags = ['-std=gnu++17', '-fopenmp', '-g', '-I' + d, '-I' + os.path.join(self.tp, 'include')] + defs
-        if flavor == 'asan':
+        if flavor.startswith('asan'):
             cflags += ['-O1'] + SANITIZE.split()
             lib = os.path.join(d, 'output', 'lib', self.target.lib)
             blas = os.path.realpath(os.path.join(self.tp, 'lib', 'libopenblas.a'))
@@ -188,14 +194,19 @@ class Builder:
         os.rename(exe + '.tmp', exe)
         return exe
 
-
     def prune(self, keep=8):
-        """Removes all but the `keep` most recently used builds (each is about 2 GB)."""
+        """Removes all but the `keep` most recently used builds (each is about 2 GB). One that has not finished
+        within a day has failed; a younger one may still be running for another bench."""
         root = os.path.join(self.cache, 'builds')
-        dirs = [os.path.join(root, x) for x in os.listdir(root) if os.path.isdir(os.path.join(root, x))]
-        dirs.sort(key=lambda p: os.path.getmtime(os.path.join(p, '.bench_build_ok'))
-                  if os.path.exists(os.path.join(p, '.bench_build_ok')) else 0, reverse=True)
-        for p in dirs[keep:]:
+        done, failed = [], []
+        for x in os.listdir(root):
+            p = os.path.join(root, x)
+            marker = os.path.join(p, '.bench_build_ok')
+            if os.path.exists(marker):
+                done.append((os.path.getmtime(marker), p))
+            elif os.path.isdir(p) and time.time() - os.path.getmtime(p) > 86400:
+                failed.append(p)
+        for p in failed + [p for _, p in sorted(done, reverse=True)[keep:]]:
             sh(['rm', '-rf', p, p + '.log'])
 
     def touch(self, src, flavor):

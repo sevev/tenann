@@ -8,6 +8,9 @@ python3 bench/bench.py run --tier quick     # about 20 minutes
 python3 bench/bench.py run --tier full      # about 75 minutes (Cohere 1M)
 ```
 
+CI runs `bench.py check`, the functional part, on every pull request ([below](#functional-check)); `run` is
+for the development machine.
+
 By default the candidate is the worktree `bench/` lives in, uncommitted changes included, and the
 base is its merge-base with `origin/v0.5-dev`. Both can be any git ref or worktree path:
 
@@ -83,6 +86,38 @@ inherit the heap the build left behind (a builder that returns its memory to the
 make the next load look slower). Single-thread latency and QPS come from 3 passes over the queries;
 throughput from 4 searchers sharing 3 passes.
 
+## Functional check
+
+```bash
+python3 bench/bench.py check                             # this worktree, uncommitted changes included
+python3 bench/bench.py check --src <ref> --passes omp1   # some passes only
+```
+
+`check` runs the matrix on one version, without a base, and judges it by fixed rules. The jobs
+`Functional check`, `Memory check` and `Memory check of UT` of `.github/workflows/ut.yml` run it on x86
+and on ARM.
+
+| Job | Passes |
+|---|---|
+| Functional check | `omp1`, `cache`, `omp4`: the passes cand, cand_cache and cand_omp4 below |
+| Memory check | `asan`, `asan_omp4`, `asan_concurrent` |
+| Memory check of UT | `ut_asan`: the unit tests under ASAN+UBSAN |
+
+It ends with PASS or FAIL. FAIL is any of these, unless `known_issues.json` lists it:
+
+- a case that dies, hangs or does not run, and every problem listed under "Correctness" below;
+- a build that throws and is not in `suites/expected_exceptions.json`, throws something else than the list
+  says, or is in the list and does not throw;
+- a config whose recall, filtered recall, range recall or precision, or share of rows that find themselves
+  is more than 0.03 below `suites/expected_quality.json`, or whose returned scores are further off than it says.
+  These are means over at least 20 cases: they catch an index that answers wrongly, not a small loss
+  of recall, which is for the datasets of `run`;
+- a read path that the driver no longer finds in the headers, or a build without the memory accountant.
+
+A pull request that changes what is expected changes the two lists with it, so that it shows in the diff.
+`check --passes omp1 --record-quality` rewrites the quality list. The rules have tests of their own:
+`python3 -m unittest discover bench/tests`.
+
 ## How results are judged
 
 All rules are in `lib/compare.py`; thresholds in `suites/tiers.json`.
@@ -147,11 +182,13 @@ Quality and performance against base:
 | File | Does |
 |---|---|
 | `bench.py` | command line; builds, runs every part, writes the run directory |
-| `lib/build.py` | snapshots a version, builds rel / ut / asan flavors, compiles the driver against each |
+| `lib/build.py` | snapshots a version, builds rel / ut / asan / asan_lib flavors, compiles the driver against each |
 | `lib/suites.py` | expands `suites/*.json` into driver cases |
 | `lib/run.py` | runs the driver: shards, progress file, crash and timeout handling, sanitizer reports |
+| `lib/check.py` | `bench.py check`: the functional check of one version |
 | `lib/compare.py` | all judging rules |
 | `lib/report.py` | `summary.md` and `summary.json` |
+| `tests/` | tests of the rules `check` judges by |
 | `src/main.cc` | driver entry: `version`, `matrix`, `dataset`, `gt`, `gen` |
 | `src/case.*` | a case and its `IndexMeta` |
 | `src/data.*` | synthetic data, f32 files, exact scores, brute-force ground truth |

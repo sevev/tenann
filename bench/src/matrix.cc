@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cmath>
+#include <functional>
 #include <random>
 
 #include "data.h"
@@ -13,6 +14,7 @@
 #include "probe.h"
 #include "readers.h"
 #include "tenann/common/error.h"
+#include "tenann/index/default_index_cache.h"
 
 namespace bench {
 
@@ -79,12 +81,14 @@ json RunMatrixCase(const Case& c, const MatrixOpts& o) {
 
   const auto meta = MakeMeta(c, o.cache);
   const std::string path = IndexPath(o.dir, c.name);
+  std::function<int64_t()> charged;
   if (o.build) {
     auto st = BuildIndex(c, meta, x, nulls.data(), path, o.cache);
     out["build_exc"] = st.exc;
     if (st.acct_used) {
-      out["acct_final"] = st.acct_final;
+      out["acct_final"] = st.charged();
       out["acct_peak"] = st.acct_peak;
+      if (o.cache) charged = st.charged;
     }
     if (!st.exc.empty()) {
       std::remove(path.c_str());
@@ -191,6 +195,13 @@ json RunMatrixCase(const Case& c, const MatrixOpts& o) {
   }
   out["readpath_mismatch"] = mismatch;
   out["quality"] = quality;
+  if (charged) {  // cached index: its charge has to go with it
+    auto* cache = DefaultIndexCache::GetGlobalInstance();
+    const size_t capacity = cache->capacity();
+    cache->SetCapacity(0);
+    out["acct_final"] = charged();
+    cache->SetCapacity(capacity);
+  }
   if (!o.keep) std::remove(path.c_str());
   return out;
 }

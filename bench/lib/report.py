@@ -43,6 +43,40 @@ def _grouped(items):
     return rows
 
 
+def _findings(res):
+    L = []
+    for level, title in (('FAIL', 'Failures'), ('WARN', 'Warnings'), ('IMPROVED', 'Improvements'),
+                         ('CHANGED', 'Changes (neither better nor worse)'), ('KNOWN', 'Known issues'),
+                         ('PRE', 'Also on base (pre-existing)')):
+        items = [i for i in res['findings'] if i['level'] == level]
+        if not items:
+            continue
+        L += ['## %s (%d)' % (title, len(items)), '']
+        L += _table(['area', 'what', 'cases', 'examples', 'detail'], _grouped(items))
+        L += ['']
+    return L
+
+
+def render_check(res, path_md):
+    """summary.md and summary.json of `bench.py check`."""
+    env = res['env']
+    L = ['# tenann functional check: %s' % res['verdict'], '',
+         '`%s` %s · %s' % (env['src']['commit'], env['src']['subject'], env['host']) +
+         (' · SIMD %s' % env['driver'].get('simd', '?') if env['driver'] else ''), '']
+    L += _findings(res)
+    sec = env['seconds']
+    L += _table(['step', 'cases', 'process deaths', 'expected exceptions', 'sanitizer reports', 'seconds'],
+                [[k, '', '', '', '', v] for k, v in sec.items() if k.startswith('build ')] +
+                [[p, v['cases'], v['crashes'], v['build_exc'], v['sanitizer'], sec[p]]
+                 for p, v in res['passes'].items()] +
+                [['unit tests, %s' % f, v['tests'], '%d failed' % v['failed'], '', v['sanitizer'], sec['ut_' + f]]
+                 for f, v in res['ut'].items()])
+    with open(path_md, 'w') as f:
+        f.write('\n'.join(L) + '\n')
+    with open(os.path.splitext(path_md)[0] + '.json', 'w') as f:
+        json.dump(res, f, indent=1, default=str)
+
+
 def render(res, path_md):
     env = res['env']
     b, c = env['base'], env['cand']
@@ -61,15 +95,7 @@ def render(res, path_md):
         env.get('load_start', '?'), env.get('load_end', '?')), '']
     L += [' · '.join('%d %s' % (counts[l], l) for l in LEVELS if counts[l]) or 'no findings', '']
 
-    for level, title in (('FAIL', 'Failures'), ('WARN', 'Warnings'), ('IMPROVED', 'Improvements'),
-                         ('CHANGED', 'Changes (neither better nor worse)'), ('KNOWN', 'Known issues'),
-                         ('PRE', 'Also on base (pre-existing)')):
-        items = [i for i in res['findings'] if i['level'] == level]
-        if not items:
-            continue
-        L += ['## %s (%d)' % (title, len(items)), '']
-        L += _table(['area', 'what', 'cases', 'examples', 'detail'], _grouped(items))
-        L += ['']
+    L += _findings(res)
 
     if res.get('recall'):
         L += ['## Recall and scores on datasets', '',

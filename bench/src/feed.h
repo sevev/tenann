@@ -2,6 +2,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 
 #include "case.h"
@@ -14,7 +15,9 @@ struct BuildStats {
   double cpu_s = 0;      // user + system of the whole process during the build
   double peak_rss_mb = 0;  // VmHWM during the build minus VmRSS before it
   bool acct_used = false;
-  int64_t acct_final = 0;  // bytes still charged after Close; must be 0
+  // Bytes charged right now. 0 once the builder is closed and the index is gone; an index cache keeps
+  // the index, and its charge, until it drops the entry.
+  std::function<int64_t()> charged;
   int64_t acct_peak = 0;
 };
 

@@ -48,7 +48,10 @@ class Findings:
 
     def match_known(self, area, kind, name, text):
         for k in self.known:
-            if k.get('area', area) != area or k.get('kind', kind) != kind:
+            # "matrix" stands for all its passes: matrix-omp4, matrix-asan, ...
+            if k.get('area', area) not in (area, 'matrix' if area.startswith('matrix-') else area):
+                continue
+            if k.get('kind', kind) != kind:
                 continue
             if 'name' in k and not re.search(k['name'], name or ''):
                 continue
@@ -270,10 +273,14 @@ def check_ut(F, area, res, base):
     """Candidate unit tests; `base` is the same run on base (failures there are pre-existing)."""
     if res is None:
         return None
+    if not res['tests'] or res['tests'] < res.get('listed', 0):
+        F.add('FAIL', area, '<binary>', '%d tests ran of %d' % (res['tests'], res.get('listed', 0)))
     base = base or {'failed': [], 'sanitizer': []}
     for t in res['failed']:
         F.problem(area, 'test', t, 'test failed', on_base=t in base['failed'])
-    if res['exit'] != 0 and not res['failed'] and not res['sanitizer']:
+    # A failed test or a report explains exit code 1, nothing explains a signal or a timeout.
+    died = res['exit'] == 'timeout' or res['exit'] < 0
+    if died or res['exit'] != 0 and not res['failed'] and not res['sanitizer']:
         F.problem(area, 'test', '<binary>', 'test binary exited with %s' % res['exit'])
     on_base = {_sig_key(x) for x in base['sanitizer']}
     for rep in res['sanitizer']:
@@ -281,6 +288,115 @@ def check_ut(F, area, res, base):
                   ' | '.join(rep['report']), on_base=_sig_key(rep) in on_base)
     return {'tests': res['tests'], 'failed': len(res['failed']), 'sanitizer': len(res['sanitizer']),
             'exit': res['exit']}
+
+
+# ---------------------------------------------------------------- one version alone (bench.py check)
+
+def check_pass(F, area, names, rows, reports, expected, by_case=True):
+    """One matrix pass judged without a base: every case in `names` has to finish, throw on build exactly
+    where `expected` ({case: part of the message}) says so, keep every invariant and leave no sanitizer
+    report."""
+    got = by_name(rows)
+    for name in names:
+        r = got.get(name)
+        if r is None:
+            F.add('FAIL', area, name, 'case did not run')
+            continue
+        if r.get('crash') or r.get('harness_exc'):
+            continue  # reported below
+        exc, want = r.get('build_exc', ''), expected.get(name)
+        if exc and not (want and want in exc):
+            F.problem(area, 'build_exc', name, 'unexpected build exception: ' + _norm_msg(exc), exc)
+        elif want and not exc:
+            F.add('FAIL', area, name, 'builds, but suites/expected_exceptions.json says it throws: ' + want)
+        if 'noacct' not in name.split('.') and 'acct_final' not in r:
+            F.add('FAIL', area, name, 'built without the memory accountant')
+    for r in rows:
+        if r.get('harness_exc'):
+            F.add('FAIL', area, r['name'], 'bench harness exception: ' + r['harness_exc'])
+    check_sanitized(F, area, rows, reports, [], [], by_case)
+
+
+# What the answers of a config have to be worth: (key, name, larger is better, slack relative, slack absolute).
+# Means over the cases of one config and metric move by ~0.01 between threads; scores are medians, a few
+# cases with huge values would drown the rest.
+QUALITY = [
+    ('recall', 'recall@10', True, 0, 0.03),
+    ('f_recall', 'filtered recall@10', True, 0, 0.03),
+    ('range_recall', 'range recall', True, 0, 0.03),
+    ('range_prec', 'range precision', True, 0, 0.03),
+    ('self', 'rows that find themselves', True, 0, 0.03),
+    ('score_abs', 'median error of the returned scores', False, 0.2, 0.01),
+]
+QUALITY_MIN_CASES = 20
+
+
+def quality_means(rows):
+    """{config metric: {key: value}} over the cases whose exact answers are known."""
+    vals = collections.defaultdict(lambda: collections.defaultdict(list))
+    for r in rows:
+        if r.get('build_exc') or not r.get('quality'):
+            continue
+        p = next(iter(r['paths'].values()))
+        p = dict(p, self=p['self_hits'] / max(1, p['self_asked']))
+        for key, *_ in QUALITY:
+            if key in p:
+                vals[group_of(r['name'])][key].append(p[key])
+    return {g: {k: round(statistics.median(v) if k == 'score_abs' else statistics.fmean(v), 4)
+                for k, v in by_key.items()}
+            for g, by_key in sorted(vals.items()) if len(by_key['recall']) >= QUALITY_MIN_CASES}
+
+
+def check_quality(F, area, rows, expected):
+    """The checks above only look at the form of an answer. This one looks at its worth: a config must not
+    fall behind suites/expected_quality.json."""
+    got = quality_means(rows)
+    for g, want in expected.items():
+        for key, what, up, rel, slack in QUALITY:
+            v = got.get(g, {}).get(key)
+            if v is None:
+                F.add('FAIL', area, g, 'no %s measured' % what)
+            elif (want[key] - v if up else v - want[key]) > want[key] * rel + slack:
+                F.add('FAIL', area, g, '%s %.4f, expected %.4f' % (what, v, want[key]))
+
+
+def check_features(F, have, want):
+    """The driver compiles a read path in only when it finds the feature in the headers. A renamed method
+    would switch its checks off without a sign of it."""
+    for f in want:
+        if f not in have:
+            F.add('FAIL', 'driver', f, 'not found in the headers, so its read path is not tested')
+
+
+def check_run(run_dir, known, expected, quality):
+    """The result of `bench.py check`, from the raw results in `run_dir`."""
+    raw = os.path.join(run_dir, 'raw')
+    with open(os.path.join(run_dir, 'env.json')) as f:
+        env = json.load(f)
+    F = Findings(known)
+    out = {'env': env, 'ut': {}, 'passes': {}}
+    rows = {}
+    if env['driver']:
+        check_features(F, env['driver']['features'], env['features'])
+    for p in env['passes']:
+        if p == 'ut_asan':
+            with open(os.path.join(raw, 'ut_asan.json')) as f:
+                out['ut']['asan'] = check_ut(F, 'ut-asan', json.load(f), None)
+            continue
+        rows[p] = load_jsonl(os.path.join(raw, 'matrix_%s.jsonl' % p)) or []
+        reports = load_jsonl(os.path.join(raw, 'matrix_%s.sanitizer.jsonl' % p)) or []
+        check_pass(F, 'matrix-' + p.replace('_', '-'), env['cases'][p], rows[p], reports, expected,
+                   by_case=p != 'asan_concurrent')
+        if p != 'asan_concurrent':
+            check_quality(F, 'quality-' + p.replace('_', '-'), rows[p], quality)
+        out['passes'][p] = {'cases': len(rows[p]), 'crashes': sum(1 for r in rows[p] if r.get('crash')),
+                            'build_exc': sum(1 for r in rows[p] if r.get('build_exc')), 'sanitizer': len(reports)}
+    if 'omp1' in rows and 'cache' in rows:
+        for name, (kind, what, text) in sorted(cache_mismatches(rows['omp1'], rows['cache']).items()):
+            F.problem('cache', kind, name, what, text)
+    out['findings'] = F.items
+    out['verdict'] = F.verdict()
+    return out
 
 
 # ---------------------------------------------------------------- datasets

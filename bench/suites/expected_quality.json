@@ -1,0 +1,389 @@
+{
+ "_doc": "Quality of the answers per config and metric over the matrix cases with known answers, one builder thread. `bench.py check` fails when a config falls behind by more than the slack in compare.QUALITY. Recorded with `bench.py check --passes omp1 --record-quality`; do that only for a change that is meant to move them, and say so in the pull request.",
+ "configs": {
+  "hnsw-flat cos-ip": {
+   "recall": 0.9515,
+   "f_recall": 0.9274,
+   "range_recall": 0.9328,
+   "range_prec": 1.0,
+   "self": 0.9568,
+   "score_abs": 0.0
+  },
+  "hnsw-flat cos-l2": {
+   "recall": 0.8926,
+   "f_recall": 0.869,
+   "range_recall": 0.875,
+   "range_prec": 0.9387,
+   "self": 0.8968,
+   "score_abs": 0.0
+  },
+  "hnsw-flat cosn-ip": {
+   "recall": 0.9461,
+   "f_recall": 0.9211,
+   "range_recall": 0.9305,
+   "range_prec": 1.0,
+   "self": 0.9543,
+   "score_abs": 0.0
+  },
+  "hnsw-flat cosn-l2": {
+   "recall": 0.9098,
+   "f_recall": 0.8869,
+   "range_recall": 0.8969,
+   "range_prec": 0.963,
+   "self": 0.921,
+   "score_abs": 0.0
+  },
+  "hnsw-flat ip": {
+   "recall": 0.9929,
+   "f_recall": 0.9602,
+   "range_recall": 0.9761,
+   "range_prec": 1.0,
+   "self": 0.7679,
+   "score_abs": 0.0
+  },
+  "hnsw-flat l2": {
+   "recall": 0.9554,
+   "f_recall": 0.9327,
+   "range_recall": 0.9629,
+   "range_prec": 1.0,
+   "self": 0.9631,
+   "score_abs": 0.0
+  },
+  "hnsw-pq8x4 cos-ip": {
+   "recall": 0.285,
+   "f_recall": 0.2782,
+   "range_recall": 0.136,
+   "range_prec": 0.9156,
+   "self": 0.8413,
+   "score_abs": 0.1204
+  },
+  "hnsw-pq8x4 cos-l2": {
+   "recall": 0.2783,
+   "f_recall": 0.274,
+   "range_recall": 0.8258,
+   "range_prec": 0.0968,
+   "self": 0.8847,
+   "score_abs": 0.2795
+  },
+  "hnsw-pq8x4 cosn-ip": {
+   "recall": 0.2804,
+   "f_recall": 0.2971,
+   "range_recall": 0.1412,
+   "range_prec": 0.9129,
+   "self": 0.8141,
+   "score_abs": 0.119
+  },
+  "hnsw-pq8x4 cosn-l2": {
+   "recall": 0.2718,
+   "f_recall": 0.2686,
+   "range_recall": 0.7916,
+   "range_prec": 0.089,
+   "self": 0.852,
+   "score_abs": 0.2811
+  },
+  "hnsw-pq8x4 ip": {
+   "recall": 0.3008,
+   "f_recall": 0.3083,
+   "range_recall": 0.1448,
+   "range_prec": 0.9574,
+   "self": 0.8458,
+   "score_abs": 8.0357
+  },
+  "hnsw-pq8x4 l2": {
+   "recall": 0.2794,
+   "f_recall": 0.288,
+   "range_recall": 0.7366,
+   "range_prec": 0.187,
+   "self": 0.8947,
+   "score_abs": 34.1385
+  },
+  "hnsw-pq8x8 cos-ip": {
+   "recall": 0.493,
+   "f_recall": 0.5113,
+   "range_recall": 0.3387,
+   "range_prec": 0.7407,
+   "self": 0.9072,
+   "score_abs": 0.0589
+  },
+  "hnsw-pq8x8 cos-l2": {
+   "recall": 0.458,
+   "f_recall": 0.4585,
+   "range_recall": 0.8122,
+   "range_prec": 0.2332,
+   "self": 0.9275,
+   "score_abs": 0.129
+  },
+  "hnsw-pq8x8 cosn-ip": {
+   "recall": 0.502,
+   "f_recall": 0.5063,
+   "range_recall": 0.3491,
+   "range_prec": 0.7658,
+   "self": 0.9043,
+   "score_abs": 0.0583
+  },
+  "hnsw-pq8x8 cosn-l2": {
+   "recall": 0.4654,
+   "f_recall": 0.4678,
+   "range_recall": 0.8078,
+   "range_prec": 0.2353,
+   "self": 0.9217,
+   "score_abs": 0.1259
+  },
+  "hnsw-pq8x8 ip": {
+   "recall": 0.5762,
+   "f_recall": 0.5746,
+   "range_recall": 0.4142,
+   "range_prec": 0.8212,
+   "self": 0.796,
+   "score_abs": 3.7781
+  },
+  "hnsw-pq8x8 l2": {
+   "recall": 0.4385,
+   "f_recall": 0.444,
+   "range_recall": 0.7251,
+   "range_prec": 0.3122,
+   "self": 0.8903,
+   "score_abs": 14.1533
+  },
+  "hnsw-sq4 cos-ip": {
+   "recall": 0.7441,
+   "f_recall": 0.7643,
+   "range_recall": 0.7455,
+   "range_prec": 0.8066,
+   "self": 0.8393,
+   "score_abs": 0.0121
+  },
+  "hnsw-sq4 cos-l2": {
+   "recall": 0.7335,
+   "f_recall": 0.7328,
+   "range_recall": 0.7552,
+   "range_prec": 0.7679,
+   "self": 0.8926,
+   "score_abs": 0.0141
+  },
+  "hnsw-sq4 cosn-ip": {
+   "recall": 0.7404,
+   "f_recall": 0.7538,
+   "range_recall": 0.7507,
+   "range_prec": 0.7953,
+   "self": 0.8369,
+   "score_abs": 0.0128
+  },
+  "hnsw-sq4 cosn-l2": {
+   "recall": 0.7261,
+   "f_recall": 0.7383,
+   "range_recall": 0.7509,
+   "range_prec": 0.7652,
+   "self": 0.8951,
+   "score_abs": 0.0138
+  },
+  "hnsw-sq4 ip": {
+   "recall": 0.8169,
+   "f_recall": 0.8241,
+   "range_recall": 0.8196,
+   "range_prec": 0.827,
+   "self": 0.7852,
+   "score_abs": 0.8731
+  },
+  "hnsw-sq4 l2": {
+   "recall": 0.7331,
+   "f_recall": 0.7324,
+   "range_recall": 0.6337,
+   "range_prec": 0.8875,
+   "self": 0.8975,
+   "score_abs": 1.7121
+  },
+  "hnsw-sq8 cos-ip": {
+   "recall": 0.8914,
+   "f_recall": 0.8789,
+   "range_recall": 0.8544,
+   "range_prec": 0.9617,
+   "self": 0.9012,
+   "score_abs": 0.0007
+  },
+  "hnsw-sq8 cos-l2": {
+   "recall": 0.8969,
+   "f_recall": 0.8828,
+   "range_recall": 0.8689,
+   "range_prec": 0.9547,
+   "self": 0.9407,
+   "score_abs": 0.0008
+  },
+  "hnsw-sq8 cosn-ip": {
+   "recall": 0.9,
+   "f_recall": 0.8898,
+   "range_recall": 0.8608,
+   "range_prec": 0.9553,
+   "self": 0.9,
+   "score_abs": 0.0007
+  },
+  "hnsw-sq8 cosn-l2": {
+   "recall": 0.8937,
+   "f_recall": 0.883,
+   "range_recall": 0.8594,
+   "range_prec": 0.9559,
+   "self": 0.9346,
+   "score_abs": 0.0008
+  },
+  "hnsw-sq8 ip": {
+   "recall": 0.977,
+   "f_recall": 0.9605,
+   "range_recall": 0.9334,
+   "range_prec": 0.9919,
+   "self": 0.7607,
+   "score_abs": 0.0512
+  },
+  "hnsw-sq8 l2": {
+   "recall": 0.9241,
+   "f_recall": 0.9263,
+   "range_recall": 0.8865,
+   "range_prec": 0.9832,
+   "self": 0.942,
+   "score_abs": 0.0992
+  },
+  "ivfpq8-m8x8 cos-ip": {
+   "recall": 0.4002,
+   "f_recall": 0.3969,
+   "range_recall": 0.3629,
+   "range_prec": 0.5831,
+   "self": 0.875,
+   "score_abs": 0.0744
+  },
+  "ivfpq8-m8x8 cos-l2": {
+   "recall": 0.4319,
+   "f_recall": 0.4471,
+   "range_recall": 0.721,
+   "range_prec": 0.2369,
+   "self": 0.9778,
+   "score_abs": 0.1247
+  },
+  "ivfpq8-m8x8 cosn-ip": {
+   "recall": 0.4319,
+   "f_recall": 0.4371,
+   "range_recall": 0.3852,
+   "range_prec": 0.6095,
+   "self": 0.8944,
+   "score_abs": 0.0746
+  },
+  "ivfpq8-m8x8 cosn-l2": {
+   "recall": 0.4385,
+   "f_recall": 0.454,
+   "range_recall": 0.7069,
+   "range_prec": 0.2361,
+   "self": 0.9722,
+   "score_abs": 0.1259
+  },
+  "ivfpq8-m8x8 ip": {
+   "recall": 0.5009,
+   "f_recall": 0.4915,
+   "range_recall": 0.33,
+   "range_prec": 0.8281,
+   "self": 0.8304,
+   "score_abs": 3.7653
+  },
+  "ivfpq8-m8x8 l2": {
+   "recall": 0.4531,
+   "f_recall": 0.4683,
+   "range_recall": 0.6487,
+   "range_prec": 0.3463,
+   "self": 0.9819,
+   "score_abs": 14.3035
+  },
+  "ivfsq8-4 cos-ip": {
+   "recall": 0.6152,
+   "f_recall": 0.6091,
+   "range_recall": 0.6025,
+   "range_prec": 0.784,
+   "self": 0.8202,
+   "score_abs": 0.0155
+  },
+  "ivfsq8-4 cos-l2": {
+   "recall": 0.6533,
+   "f_recall": 0.6619,
+   "range_recall": 0.5661,
+   "range_prec": 0.8566,
+   "self": 0.9321,
+   "score_abs": 0.0132
+  },
+  "ivfsq8-4 cosn-ip": {
+   "recall": 0.6315,
+   "f_recall": 0.6337,
+   "range_recall": 0.6272,
+   "range_prec": 0.7729,
+   "self": 0.8481,
+   "score_abs": 0.0148
+  },
+  "ivfsq8-4 cosn-l2": {
+   "recall": 0.6713,
+   "f_recall": 0.6763,
+   "range_recall": 0.5839,
+   "range_prec": 0.8762,
+   "self": 0.9321,
+   "score_abs": 0.0135
+  },
+  "ivfsq8-4 ip": {
+   "recall": 0.737,
+   "f_recall": 0.7157,
+   "range_recall": 0.7,
+   "range_prec": 0.856,
+   "self": 0.784,
+   "score_abs": 0.8337
+  },
+  "ivfsq8-4 l2": {
+   "recall": 0.6665,
+   "f_recall": 0.6904,
+   "range_recall": 0.5709,
+   "range_prec": 0.8815,
+   "self": 0.9296,
+   "score_abs": 1.6963
+  },
+  "ivfsq8-8 cos-ip": {
+   "recall": 0.7566,
+   "f_recall": 0.7389,
+   "range_recall": 0.7343,
+   "range_prec": 0.948,
+   "self": 0.9286,
+   "score_abs": 0.0009
+  },
+  "ivfsq8-8 cos-l2": {
+   "recall": 0.761,
+   "f_recall": 0.7626,
+   "range_recall": 0.7417,
+   "range_prec": 0.963,
+   "self": 0.9621,
+   "score_abs": 0.0007
+  },
+  "ivfsq8-8 cosn-ip": {
+   "recall": 0.7179,
+   "f_recall": 0.7083,
+   "range_recall": 0.7114,
+   "range_prec": 0.9371,
+   "self": 0.9023,
+   "score_abs": 0.0009
+  },
+  "ivfsq8-8 cosn-l2": {
+   "recall": 0.7667,
+   "f_recall": 0.7557,
+   "range_recall": 0.7481,
+   "range_prec": 0.9586,
+   "self": 0.9593,
+   "score_abs": 0.0007
+  },
+  "ivfsq8-8 ip": {
+   "recall": 0.8194,
+   "f_recall": 0.7891,
+   "range_recall": 0.7783,
+   "range_prec": 0.9933,
+   "self": 0.7852,
+   "score_abs": 0.0485
+  },
+  "ivfsq8-8 l2": {
+   "recall": 0.7811,
+   "f_recall": 0.7843,
+   "range_recall": 0.7523,
+   "range_prec": 0.9884,
+   "self": 0.9691,
+   "score_abs": 0.0977
+  }
+ }
+}

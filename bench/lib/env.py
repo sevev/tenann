@@ -13,6 +13,12 @@ def asan_options():
     return 'detect_leaks=1' + (':detect_stack_use_after_return=0' if ARM else '')
 
 
+def sanitizer_env(gcov_dir):
+    """What a program built with the sanitizers runs with; its coverage counters go to `gcov_dir`."""
+    return {'ASAN_OPTIONS': asan_options() + ':print_summary=1', 'UBSAN_OPTIONS': 'print_stacktrace=1',
+            'GCOV_PREFIX': gcov_dir}
+
+
 def asan_command(cmd, env):
     """On ARM kernels that randomize 33 address bits one start in seven of an ASAN program crashes."""
     return ['setarch', '-R'] + cmd if ARM and 'ASAN_OPTIONS' in (env or {}) else cmd

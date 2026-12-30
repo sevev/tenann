@@ -7,6 +7,7 @@ import signal
 import subprocess
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import env as envmod
 
@@ -196,28 +197,60 @@ def run_dataset(driver, case, ds, index_path, label, threads, omp, timeout, env=
     return rows
 
 
-def run_ut(test_binary, out_json, log_path, repeat=1, env=None, timeout=3600):
-    """Runs the gtest binary; returns {'failed': [...], 'sanitizer': [...], 'exit': rc, 'tests': n}."""
-    cmd = [test_binary, '--gtest_output=json:' + out_json]
-    if repeat > 1:
-        cmd += ['--gtest_repeat=%d' % repeat, '--gtest_shuffle']
-    with open(log_path, 'w') as log:
-        try:
-            rc = subprocess.run(envmod.asan_command(cmd, env), stdout=log, stderr=subprocess.STDOUT, env=env,
-                                timeout=timeout, cwd=os.path.dirname(test_binary)).returncode
-        except subprocess.TimeoutExpired:
-            rc = 'timeout'
-    lines = _read_lines(log_path)
-    failed = set()
-    tests = 0
+def parse_ut_log(lines, rc):
+    failed, tests = set(), 0
     for line in lines:
-        m = re.match(r'\[ RUN      \] (\S+)', line)
-        if m:
+        if line.startswith('[ RUN      ]'):
             tests += 1
-        m = re.match(r'\[  FAILED  \] (\S+) \(', line)
+        m = re.match(r'\[  FAILED  \] ([^\s,]+).* \(\d+ ms\)$', line)  # the summary at the end has no times
         if m:
             failed.add(m.group(1))
     reports = _parse_reports(lines, lambda l: re.match(r'\[ RUN      \] (\S+)', l).group(1)
                              if l.startswith('[ RUN      ]') else None,
                              lambda l: l.startswith(('[       OK ]', '[  FAILED  ]')))
     return {'failed': sorted(failed), 'sanitizer': reports, 'exit': rc, 'tests': tests}
+
+
+def _run_ut_part(cmd, log_path, env, timeout):
+    with open(log_path, 'w') as log:
+        try:
+            rc = subprocess.run(envmod.asan_command(cmd, env), stdout=log, stderr=subprocess.STDOUT, env=env,
+                                timeout=timeout, cwd=os.path.dirname(cmd[0])).returncode
+        except subprocess.TimeoutExpired:
+            rc = 'timeout'
+    return parse_ut_log(_read_lines(log_path), rc)
+
+
+def run_ut(test_binary, out_json, log_path, repeat=1, env=None, timeout=3600):
+    """Runs the gtest binary; returns {'failed': [...], 'sanitizer': [...], 'exit': rc, 'tests': n}."""
+    cmd = [test_binary, '--gtest_output=json:' + out_json]
+    if repeat > 1:
+        cmd += ['--gtest_repeat=%d' % repeat, '--gtest_shuffle']
+    return _run_ut_part(cmd, log_path, env, timeout)
+
+
+def _worst_exit(codes):
+    """A timeout or a signal before an ordinary failure."""
+    return min(codes, key=lambda c: (c != 'timeout', c == 'timeout' or c >= 0, c == 0))
+
+
+def run_ut_split(test_binary, log_prefix, workdir, procs, env, timeout=1800):
+    """run_ut, with the tests dealt out to 8 parts per process and `procs` parts running at a time. Each
+    part has a directory of its own for the fixed file names the tests use."""
+    parts = 8 * procs
+
+    def part(i):
+        tmp = os.path.join(workdir, 'ut%d' % i)
+        os.makedirs(tmp)
+        return _run_ut_part([test_binary], '%s.%d.log' % (log_prefix, i),
+                            dict(env, GTEST_TOTAL_SHARDS=str(parts), GTEST_SHARD_INDEX=str(i), TEST_TMPDIR=tmp), timeout)
+
+    with ThreadPoolExecutor(procs) as ex:
+        res = list(ex.map(part, range(parts)))
+    listed = subprocess.run(envmod.asan_command([test_binary, '--gtest_list_tests'], env), stdout=subprocess.PIPE,
+                            stderr=subprocess.DEVNULL, env=env, universal_newlines=True).stdout.splitlines()
+    return {'failed': sorted(set(f for r in res for f in r['failed'])),
+            'sanitizer': [s for r in res for s in r['sanitizer']],
+            'exit': _worst_exit([r['exit'] for r in res]),
+            'tests': sum(r['tests'] for r in res),
+            'listed': sum(1 for l in listed if l.startswith('  ') and 'DISABLED_' not in l)}

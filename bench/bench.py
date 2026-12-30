@@ -7,6 +7,8 @@ PASS / WARN / FAIL. See bench/README.md.
   python3 bench/bench.py run --tier full --base <ref> --cand <worktree|ref>
   python3 bench/bench.py run --tier quick --only matrix   matrix | ut | datasets, comma separated
   python3 bench/bench.py run --only datasets --datasets tight100k
+  python3 bench/bench.py check                            this worktree alone, functional cases only, by fixed
+                                                          rules: what CI runs on every pull request
   python3 bench/bench.py compare <run dir>                re-render summary.md from raw results
   python3 bench/bench.py cases [matrix|<dataset>]         print the expanded cases
 """
@@ -16,7 +18,6 @@ import hashlib
 import json
 import os
 import shutil
-import subprocess
 import sys
 import threading
 import time
@@ -26,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, 'lib'))
 
 import build  # noqa: E402
+import check  # noqa: E402
 import compare  # noqa: E402
 import env as envmod  # noqa: E402
 import report  # noqa: E402
@@ -42,11 +44,6 @@ def log(msg):
 def load_known():
     with open(os.path.join(HERE, 'known_issues.json')) as f:
         return json.load(f)['issues']
-
-
-def driver_info(exe):
-    out = subprocess.run([exe, 'version'], stdout=subprocess.PIPE, universal_newlines=True).stdout
-    return json.loads(out)
 
 
 class Run:
@@ -97,8 +94,8 @@ class Run:
         if need_asan:
             self.drv['asan'] = self.builder.driver(self.cand, 'asan')
             self.drv['base_asan'] = self.builder.driver(self.base, 'asan')
-        self.env['driver_base'] = driver_info(self.drv['base'])
-        self.env['driver_cand'] = driver_info(self.drv['cand'])
+        self.env['driver_base'] = build.driver_info(self.drv['base'])
+        self.env['driver_cand'] = build.driver_info(self.drv['cand'])
         self.builder.prune(self.a.keep_builds)
         log('builds ready')
 
@@ -108,8 +105,7 @@ class Run:
         passes = self.tier['matrix']
         sh = self.a.shards
         omp1 = {'OMP_NUM_THREADS': '1'}
-        asan_env = {'ASAN_OPTIONS': envmod.asan_options() + ':print_summary=1', 'UBSAN_OPTIONS': 'print_stacktrace=1',
-                    'GCOV_PREFIX': os.path.join(self.work, 'gcov')}
+        asan_env = envmod.sanitizer_env(os.path.join(self.work, 'gcov'))
         envx = lambda extra: dict(os.environ, **extra)
         out = lambda p: os.path.join(self.raw, 'matrix_%s.jsonl' % p)
         work = os.path.join(self.work, 'matrix')
@@ -154,9 +150,9 @@ class Run:
             [t.start() for t in ts]
             [t.join() for t in ts]
         if 'asan_concurrent' in passes:
-            big = [c for c in cases if c['n'] >= 2000 and c['data'] in ('gauss', 'clustered')][:64]
             mrun('asan_concurrent', self.drv['asan'], ['--dir', d('vi_ac'), '--concurrent', '16', '--omp', '4'],
-                 dict(asan_env, OMP_NUM_THREADS='4'), timeout=1800, shards=1, which=big)
+                 dict(asan_env, OMP_NUM_THREADS='4'), timeout=1800, shards=1,
+                 which=suites.concurrent_cases(cases))
 
     # ------------------------------------------------------------ unit tests
     def ut(self):
@@ -291,25 +287,36 @@ def main():
     r.add_argument('--tier', choices=['quick', 'full'], default='quick')
     r.add_argument('--base', help='git ref or worktree path; default: merge-base with origin/v0.5-dev')
     r.add_argument('--cand', help='git ref or worktree path; default: the worktree this bench lives in')
-    r.add_argument('--repo', default=os.path.join(HOME, 'tenann'), help='repository refs are resolved in')
     r.add_argument('--only', help='comma separated: matrix,ut,datasets')
     r.add_argument('--datasets', help='comma separated dataset names, overriding the tier list')
-    r.add_argument('--out', default=os.environ.get('TENANN_BENCH_OUT', os.path.join(HOME, 'tenann-bench-runs')))
     r.add_argument('--data-dir', default=os.environ.get('TENANN_BENCH_DATA', os.path.join(HOME, 'tenann-bench-data')))
-    r.add_argument('--cache-dir', default=os.environ.get('TENANN_BENCH_CACHE', os.path.join(HOME, '.cache', 'tenann-bench')))
-    r.add_argument('--work-dir', default='/dev/shm', help='index files of the run; removed afterwards')
-    r.add_argument('--thirdparty', default=os.environ.get('TENANN_THIRDPARTY',
-                                                          os.path.join(HOME, 'tenann', 'thirdparty', 'installed')))
-    r.add_argument('--jobs', type=int, default=12, help='make -j per build')
     r.add_argument('--shards', type=int, default=8, help='driver processes per matrix pass')
     r.add_argument('--keep-builds', type=int, default=8)
     r.add_argument('--keep-work', action='store_true')
     r.add_argument('--force', action='store_true', help='run even when the machine looks busy')
+    ch = sub.add_parser('check')
+    ch.add_argument('--src', help='git ref or worktree path; default: the worktree this bench lives in')
+    ch.add_argument('--passes', help='comma separated: ' + ','.join(check.PASSES) + '; default: all')
+    ch.add_argument('--record-quality', action='store_true',
+                    help='store the answers of this run (pass omp1) as suites/expected_quality.json')
+    ch.add_argument('--cores', type=int, default=len(os.sched_getaffinity(0)),
+                    help='how many cores a pass keeps busy')
+    for q in (r, ch):
+        q.add_argument('--repo', default=os.path.join(HOME, 'tenann'), help='repository refs are resolved in')
+        q.add_argument('--out', default=os.environ.get('TENANN_BENCH_OUT', os.path.join(HOME, 'tenann-bench-runs')))
+        q.add_argument('--cache-dir', default=os.environ.get('TENANN_BENCH_CACHE',
+                                                             os.path.join(HOME, '.cache', 'tenann-bench')))
+        q.add_argument('--work-dir', default='/dev/shm', help='index files of the run; removed afterwards')
+        q.add_argument('--thirdparty', default=os.environ.get('TENANN_THIRDPARTY',
+                                                              os.path.join(HOME, 'tenann', 'thirdparty', 'installed')))
+        q.add_argument('--jobs', type=int, default=12, help='make -j per build')
     c = sub.add_parser('compare')
     c.add_argument('run_dir')
     k = sub.add_parser('cases')
     k.add_argument('what', nargs='?', default='matrix')
     a = p.parse_args()
+    if a.cmd == 'check':
+        return check.Check(a, load_known(), log).go()
     if a.cmd == 'compare':
         return summarize(a.run_dir)
     if a.cmd == 'cases':

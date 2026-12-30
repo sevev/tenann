@@ -99,6 +99,11 @@ def expand_matrix(spec=None):
     return out
 
 
+def concurrent_cases(cases):
+    """The cases for builders that run side by side: enough rows for their builds to overlap."""
+    return [c for c in cases if c['n'] >= 2000 and c['data'] in ('gauss', 'clustered')][:64]
+
+
 def dataset_cases(tiers, ds_name):
     """Index configs to run on one dataset, as driver cases."""
     ds = tiers['datasets'][ds_name]

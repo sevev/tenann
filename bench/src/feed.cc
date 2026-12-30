@@ -128,7 +128,7 @@ BuildStats BuildIndex(const Case& c, const IndexMeta& meta, const float* rows, c
   st.cpu_s = CpuSeconds() - c0;
   st.peak_rss_mb = (StatusKb("VmHWM:") - rss0) / 1024.0;
 #ifdef TENANN_HAS_BUILD_MEMORY_ACCOUNTANT
-  st.acct_final = acct->cur.load();
+  st.charged = [acct] { return acct->cur.load(); };
   st.acct_peak = acct->peak.load();
 #endif
   return st;
