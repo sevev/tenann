@@ -1,0 +1,49 @@
+name: Set up a tenann build
+description: Installs the build tools and provides the third-party libraries, from the cache or built here.
+
+runs:
+  using: composite
+  steps:
+    - name: Install build tools
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ninja-build automake ccache
+        nproc
+        free -g | head -2
+        df -h . /dev/shm
+        lscpu | grep 'Model name'
+        grep -o -w -E 'avx2|fma|avx512f|avx512bw|asimddp|i8mm|sve|sve2' /proc/cpuinfo | sort | uniq -c
+        gcc --version | head -1
+        cmake --version | head -1
+
+    # Without dot products the ARM kernels are not used, and the job would pass without having tested them.
+    - name: Check that the ARM kernels can run
+      if: runner.arch == 'ARM64'
+      shell: bash
+      run: grep -q -w asimddp /proc/cpuinfo
+
+    # Third-party libraries change rarely: rebuild them only when their versions, patches or build scripts do,
+    # and save them as soon as they are built, so that a failing test does not throw the build away. Every job
+    # builds them itself when they are not cached: a job that waited for another one would be skipped, and count
+    # as passed, when that one fails.
+    - name: Restore third-party libraries
+      id: thirdparty
+      uses: actions/cache/restore@v4
+      with:
+        path: thirdparty/installed
+        key: thirdparty-ubuntu-24.04${{ runner.arch == 'ARM64' && '-arm' || '' }}-gcc13-${{ hashFiles('thirdparty/vars*.sh', 'thirdparty/*-thirdparty.sh', 'thirdparty/patches/**') }}
+
+    - name: Build third-party libraries
+      if: steps.thirdparty.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        export PARALLEL=$(nproc)
+        time bash thirdparty/build-thirdparty.sh
+
+    - name: Save third-party libraries
+      if: steps.thirdparty.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: thirdparty/installed
+        key: ${{ steps.thirdparty.outputs.cache-primary-key }}
